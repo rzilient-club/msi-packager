@@ -55,8 +55,8 @@ function installerFor (components, options) {
       options.runAfter ? el('CustomAction', {
         Id: "LaunchApplication",
         ExeCommand: options.startup
-          ? "/create /tn \""+options.name+"\" /tr \"%programfiles%\\"+options.name+"\\"+options.executable+"\" /f /sc onstart"
-          : "/c start \"\" \"%programfiles%\\"+options.name+"\\"+options.executable+"\"",
+            ? "/create /tn \""+options.name+"\" /tr \"%programfiles%\\"+(options.directory || options.name)+"\\"+options.executable+"\" /f /sc onstart"
+            : "/c start \"\" \"%programfiles%\\"+(options.directory || options.name)+"\\"+options.executable+"\"",
         Execute: options.startup ? "deferred" : "immediate",
         Property: "cmd",
         Impersonate: "yes",
@@ -108,7 +108,7 @@ function installerFor (components, options) {
         }, [
           el('Directory', {
             Id: 'INSTALLDIR',
-            Name: options.name,
+            Name: options.directory || options.name,
           }, components)
         ])
       ]),

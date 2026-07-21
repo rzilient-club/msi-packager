@@ -23,6 +23,12 @@ var opts = require("nomnom")
       abbr: 'n',
       required: true
     },
+
+    'directory': {
+       abbr: 'd',
+       full: 'directory',
+       help: 'Install folder name (defaults to --name)',
+    },
     
     'version': {
       abbr: 'v',
