@@ -70,6 +70,33 @@ By default the app will be installed for all users under **Program Files**.
 
 If you specify `localInstall: true` as an option, the app will be installed to the user's AppData folder. This allows non-admin users to install your app. 
 
+## Windows Service Install
+
+Instead of creating shortcuts or launching the app after install, the executable
+can be registered and started as a Windows service. Set `serviceName` (or
+`--service-name`) and the file named by `executable` is registered as an
+`ownProcess`, auto-start, `LocalSystem` service via the MSI `ServiceInstall`/
+`ServiceControl` tables. The service is started on install and stopped + removed
+on uninstall by Windows Installer itself — no custom launcher or scheduled task.
+
+When `serviceName` is set the `runAfter`/`startup` launch behaviour is disabled.
+
+`wixl` does not support `<ServiceConfig>`, so failure recovery (restart on crash)
+is configured by a deferred, non-impersonated `sc.exe failure` custom action that
+runs after `StartServices`.
+
+Service options (all optional except `serviceName`):
+
+```
+--service-name           Register --executable as a Windows service with this name
+--service-display-name   Service display name (defaults to --service-name)
+--service-description     Service description
+--service-args           Arguments appended to the service ImagePath
+                         (e.g. ' --config "[INSTALLDIR]app.conf"')
+--service-restart-ms     SCM restart delay in ms on failure (default 60000)
+--service-reset-sec      SCM failure-count reset period in seconds (default 10)
+```
+
 ## CLI
 
 ```bash

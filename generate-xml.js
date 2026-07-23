@@ -47,12 +47,12 @@ function installerFor (components, options) {
         })
       ]),
 
-      options.runAfter ? el('Property', {
+      (options.runAfter && !options.serviceName) ? el('Property', {
         Id: "cmd",
         Value: options.startup ? "schtasks.exe" : "cmd.exe"
       }) : "",
 
-      options.runAfter ? el('CustomAction', {
+      (options.runAfter && !options.serviceName) ? el('CustomAction', {
         Id: "LaunchApplication",
         ExeCommand: options.startup
             ? "/create /tn \""+options.name+"\" /tr \"%programfiles%\\"+(options.directory || options.name)+"\\"+options.executable+"\" /f /sc onstart"
@@ -63,16 +63,39 @@ function installerFor (components, options) {
         Return: "asyncNoWait"
       }) : "",
 
+      // Windows service failure recovery: wixl does not support <ServiceConfig>,
+      // so the SCM restart action is configured via a deferred, non-impersonated
+      // (SYSTEM, windowless) sc.exe custom action after the service is started.
+      options.serviceName ? el('Property', {
+        Id: "SetServiceRecovery",
+        Value: "C:\\Windows\\System32\\sc.exe"
+      }) : "",
+
+      options.serviceName ? el('CustomAction', {
+        Id: "SetServiceRecovery",
+        Property: "SetServiceRecovery",
+        ExeCommand: "failure " + options.serviceName +
+            " reset= " + (options.serviceResetSec || "10") +
+            " actions= restart/" + (options.serviceRestartMs || "60000"),
+        Execute: "deferred",
+        Impersonate: "no",
+        Return: "ignore"
+      }) : "",
+
       el('InstallExecuteSequence', [
         el('RemoveExistingProducts', {
-          Before: "InstallInitialize" 
+          Before: "InstallInitialize"
         }),
-        options.runAfter ? el('Custom', options.startup ? {
+        (options.runAfter && !options.serviceName) ? el('Custom', options.startup ? {
           Action: 'LaunchApplication',
           Before: 'InstallFinalize'
         } : {
           Action: 'LaunchApplication',
           After: 'InstallFinalize'
+        }, ["NOT Installed"]) : "",
+        options.serviceName ? el('Custom', {
+          Action: 'SetServiceRecovery',
+          After: 'StartServices'
         }, ["NOT Installed"]) : ""
       ]),
 
@@ -151,13 +174,40 @@ function getComponents (path, options, cb) {
           ids.push(id)
           
           entry = entry.replace(new RegExp('\\$', 'g'), '$$$$')
+          var isServiceExe = options.serviceName && subPath === options.executable
+          var fileAttrs = {
+            Id: id,
+            Source: join(fullPath, entry),
+            Name: entry
+          }
+          // A component hosting a ServiceInstall must have the service exe as its key path
+          if (isServiceExe) fileAttrs.KeyPath = 'yes'
           var items = [
-            el('File', {
-              Id: id,
-              Source: join(fullPath, entry),
-              Name: entry 
-            })
+            el('File', fileAttrs)
           ]
+
+          if (isServiceExe) {
+            var svcAttrs = {
+              Id: 'ServiceInstall',
+              Name: options.serviceName,
+              DisplayName: options.serviceDisplayName || options.serviceName,
+              Type: 'ownProcess',
+              Start: 'auto',
+              ErrorControl: 'normal',
+              Account: 'LocalSystem',
+              Vital: 'yes'
+            }
+            if (options.serviceDescription) svcAttrs.Description = options.serviceDescription
+            if (options.serviceArgs) svcAttrs.Arguments = options.serviceArgs
+            items.push(el('ServiceInstall', svcAttrs), el('ServiceControl', {
+              Id: 'ServiceControl',
+              Name: options.serviceName,
+              Start: 'install',
+              Stop: 'both',
+              Remove: 'uninstall',
+              Wait: 'no'
+            }))
+          }
 
           if (options.shorcut  === true && subPath === options.executable) {
             items.push(el('Shortcut', {
