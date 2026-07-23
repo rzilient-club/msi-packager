@@ -87,6 +87,38 @@ var opts = require("nomnom")
       help: 'Register the application to run on startup',
     },
 
+    'serviceName': {
+      full: 'service-name',
+      help: 'Register --executable as a Windows service with this name (Windows only)',
+    },
+
+    'serviceDisplayName': {
+      full: 'service-display-name',
+      help: 'Windows service display name (defaults to --service-name)',
+    },
+
+    'serviceDescription': {
+      full: 'service-description',
+      help: 'Windows service description',
+    },
+
+    'serviceArgs': {
+      full: 'service-args',
+      help: 'Arguments appended to the service ImagePath',
+    },
+
+    'serviceRestartMs': {
+      full: 'service-restart-ms',
+      help: 'SCM restart delay in milliseconds on service failure',
+      default: '60000',
+    },
+
+    'serviceResetSec': {
+      full: 'service-reset-sec',
+      help: 'SCM failure-count reset period in seconds',
+      default: '10',
+    },
+
     'localInstall': {
       flag: true,
       full: 'local',
